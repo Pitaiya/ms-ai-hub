@@ -1,0 +1,64 @@
+# Configuração do OpenSpec do ms-ai-hub.
+#
+# Fontes de verdade:
+#   - ecossystem-station: context/ecosystem.md, observability.md, technical-debt.md
+#   - Confluence (espaço AI): Requisitos (9240785), ADR-0008 (9142280) e ADR-0010 (8847369)
+
+schema: spec-driven
+
+context: |
+  Language: Portuguese (Brazil)
+  All artifacts must be written in Portuguese (Brazil).
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  ms-ai-hub (Pitaiya) é o serviço client-side em Python (Python 3.14, uv, FastAPI e
+  LangChain) que roda em container Docker no cluster do cliente e concentra dois domínios
+  internos: diagnostics (diagnóstico estruturado de alertas e emissão filtrada de débitos
+  estruturais origin: diagnostic) e autofix (abertura de Pull Requests para alertas em
+  serviços cobertos e novos débitos high/critical).
+
+  Identidade, transporte e estado (ADR-0008):
+  - Autentica-se com PITAIYA-SIG-V1 (ECDSA P-256, certificados de 7 dias do ms-provider)
+    como instalação tipada kind: ai-hub.
+  - Consome tarefas e reporta resultados de forma outbound-first (zero porta de entrada no
+    cluster do cliente).
+  - Usa apenas SQLite embarcado em volume do pod para estado de certificado, idempotência
+    por job_id, cooldown e contador de PRs abertos por repositório.
+
+  Governança e segurança (ADR-0008 e ADR-0010):
+  - Avalia deterministicamente modo_efetivo = min(killswitch_organizacao, service.yaml:ai.mode)
+    na ordem off < diagnose < autofix (default diagnose), além de min_criticality,
+    allowed_alerts, cooldown e max_open_prs, antes de qualquer chamada ao AIRunner.
+  - Orquestração single-pass econômica: pré-coleta em Python, uma única chamada estruturada
+    ao AIRunner (CLIs headless Claude Code, Codex CLI ou Gemini CLI, com fallback API via
+    chave do cliente) e pós-validação estática em Python.
+  - Defesa contra prompt injection: o subprocesso da CLI nunca recebe GIT_TOKEN, chaves da
+    Pitaiya nem shell arbitrário; o validador Python rejeita qualquer diff que toque
+    .github/, Dockerfile*, compose*, .env*, chaves/certificados, excluded_paths ou o bloco
+    ai do service.yaml, além de validar sintaxe/AST e limite de linhas antes de abrir PR.
+
+  Limites:
+  - A implementação interna do gateway e das filas na nuvem da Pitaiya está fora do escopo
+    deste serviço; respeite estritamente os schemas ai-job, ai-job-result e service-manifest
+    do repositório contracts.
+
+rules:
+  proposal:
+    - Declare o que está fora do escopo.
+    - Se a mudança tocar um schema compartilhado ou uma decisão da Station ou de uma ADR, cite a ADR e liste o repositório afetado em Impact.
+  specs:
+    - Use layout plano em openspec/specs/, com um nível e nomes em kebab-case.
+    - Todo requisito que invoque o AIRunner deve incluir cenário de bloqueio determinístico pelo gate de governança (custo zero quando off ou em cooldown) e cenário de isolamento de credenciais contra prompt injection.
+    - Todo requisito que gere diff ou abra Pull Request deve incluir cenário rejeitando alterações em paths bloqueados e no bloco ai do service.yaml.
+  design:
+    - Se uma decisão contrariar a ADR-0008 ou a ADR-0010, pare e avise a pessoa.
+  tasks:
+    - Quando a mudança alterar interfaces, stack ou dependências do serviço, inclua tarefa para atualizar service.yaml e docs/.
+
+operations:
+  apply:
+    guidance:
+      - Não faça commit, push nem Pull Request sem pedido da pessoa.
+  archive:
+    guidance:
+      - Antes de arquivar, confirme que service.yaml, docs/ e as notas da Station afetadas foram atualizados.

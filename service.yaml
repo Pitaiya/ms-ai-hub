@@ -1,4 +1,7 @@
 schema_version: 1
-id: replace-with-repository-name
+id: ms-ai-hub
 kind: service
-stack: []
+stack:
+  - python
+  - fastapi
+  - langchain
