@@ -27,7 +27,9 @@ select = ["E", "F", "I"]
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["main.py", "tests"]
+files = ["main.py", "src", "tests"]
+mypy_path = ["."]
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
