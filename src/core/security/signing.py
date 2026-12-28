@@ -1,3 +1,5 @@
+"""PITAIYA-SIG-V1 canonical message formatting and ECDSA request signer."""
+
 import base64
 import hashlib
 from datetime import UTC, datetime

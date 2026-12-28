@@ -1,3 +1,5 @@
+"""Worker entrypoint running OutboundConsumer with signal-driven graceful shutdown."""
+
 import logging
 import signal
 import threading

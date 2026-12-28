@@ -1,3 +1,5 @@
+"""Integration tests for enrollment permissions, renewal timing/key rotation and refusals."""
+
 import base64
 import json
 import os

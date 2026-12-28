@@ -1,3 +1,5 @@
+"""Jobs application Protocol ports for signing callbacks, gateway transport and job handlers."""
+
 from typing import Any, Protocol
 
 from src.features.jobs.domain.entities.job import AiJob

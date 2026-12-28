@@ -1,3 +1,5 @@
+"""SQLite implementation of JobStore using atomic INSERT OR IGNORE claims and state tracking."""
+
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime

@@ -1,3 +1,5 @@
+"""Tests validating PITAIYA-SIG-V1 canonical format, official vector and tamper detection."""
+
 import base64
 import hashlib
 import json

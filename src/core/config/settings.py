@@ -1,3 +1,5 @@
+"""Immutable HubSettings dataclass and environment-variable loader."""
+
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass

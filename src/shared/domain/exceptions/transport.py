@@ -1,3 +1,6 @@
+"""Transport exception hierarchy distinguishing transient, permanent and revoked failures."""
+
+
 class RequestFailedError(Exception):
     """Base class for outbound HTTP request failures."""
 

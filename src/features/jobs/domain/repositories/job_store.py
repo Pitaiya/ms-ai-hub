@@ -1,3 +1,5 @@
+"""JobStore Protocol port for idempotent claims, results, cooldowns and open PR tracking."""
+
 from datetime import datetime
 from typing import Any, Protocol
 

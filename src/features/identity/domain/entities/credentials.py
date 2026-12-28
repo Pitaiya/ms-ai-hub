@@ -1,3 +1,5 @@
+"""Dataclasses representing provider-issued and locally stored credentials."""
+
 from dataclasses import dataclass
 from datetime import datetime
 

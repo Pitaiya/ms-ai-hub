@@ -1,3 +1,5 @@
+"""SQLite schema, POSIX permission hardening and transactional connection context."""
+
 import os
 import sqlite3
 from collections.abc import Iterator

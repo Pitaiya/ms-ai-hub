@@ -1,3 +1,5 @@
+"""CredentialStore Protocol port for persisting the active installation credentials."""
+
 from typing import Protocol
 
 from src.features.identity.domain.entities.credentials import StoredCredentials

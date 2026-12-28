@@ -1,3 +1,5 @@
+"""Healthcheck FastAPI application exposing /healthz for platform probes."""
+
 from fastapi import FastAPI
 
 app = FastAPI(title="ms-ai-hub")

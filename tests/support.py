@@ -1,3 +1,5 @@
+"""Shared test utilities: HTTP MockServer, test CA, CSR parsing and signature assertion helpers."""
+
 import base64
 import json
 import threading

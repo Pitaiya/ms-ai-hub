@@ -1,3 +1,5 @@
+"""Signed HTTP GatewayClient polling ai-jobs and posting ai-job-results with flexible envelopes."""
+
 import json
 from typing import Any
 

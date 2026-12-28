@@ -1,3 +1,5 @@
+"""Composition root building Hub from settings and wiring concrete adapters."""
+
 import httpx
 
 from src.core.config.settings import HubSettings

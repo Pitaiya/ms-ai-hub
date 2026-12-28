@@ -1,3 +1,5 @@
+"""End-to-end and unit tests for consumer dedup, delivery retry, backoff and revocation pause."""
+
 import json
 import logging
 import threading

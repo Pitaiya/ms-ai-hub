@@ -1,3 +1,5 @@
+"""Unit tests for GatewayClient error mapping and poll envelope parsing."""
+
 import httpx
 import pytest
 

@@ -1,3 +1,5 @@
+"""OutboundConsumer implementing claim-before-run, persisted result delivery, backoff and pause."""
+
 import logging
 import random
 import threading

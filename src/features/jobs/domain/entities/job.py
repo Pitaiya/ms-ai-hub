@@ -1,3 +1,5 @@
+"""AiJob dataclass and ai-job schema_version=1 payload validation."""
+
 import re
 from dataclasses import dataclass
 from typing import Any

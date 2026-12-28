@@ -1,3 +1,5 @@
+"""Test verifying the /healthz FastAPI healthcheck response."""
+
 from fastapi.testclient import TestClient
 
 from main import app

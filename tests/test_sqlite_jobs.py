@@ -1,3 +1,5 @@
+"""Tests for SQLite job claim atomicity, pending delivery state, cooldowns and open PR counts."""
+
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 

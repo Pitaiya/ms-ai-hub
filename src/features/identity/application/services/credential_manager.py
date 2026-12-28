@@ -1,3 +1,5 @@
+"""CredentialManager orchestrating enrollment, scheduled renewal and request signing."""
+
 from collections.abc import Callable
 from datetime import UTC, datetime
 

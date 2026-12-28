@@ -59,6 +59,7 @@ operations:
   apply:
     guidance:
       - Não faça commit, push nem Pull Request sem pedido da pessoa.
+      - Toda função/método e todo arquivo `.py` (incluindo `__init__.py` de pacotes) deve ter docstring em inglês explicando como funciona e por que existe, conforme a seção de docstrings de AGENTS.md e docs/architecture.md.
   archive:
     guidance:
       - Antes de arquivar, confirme que service.yaml, docs/ e as notas da Station afetadas foram atualizados.

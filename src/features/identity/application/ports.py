@@ -1,3 +1,5 @@
+"""Identity application Protocol ports for key generation, signing and provider gateway."""
+
 from datetime import datetime
 from typing import Protocol
 

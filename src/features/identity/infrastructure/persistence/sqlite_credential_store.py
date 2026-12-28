@@ -1,3 +1,5 @@
+"""SQLite implementation of CredentialStore storing the singleton row id=1."""
+
 from datetime import datetime
 
 from src.core.database.sqlite import Database

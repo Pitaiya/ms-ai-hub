@@ -1,3 +1,5 @@
+"""Local ECDSA P-256 private key and PKCS#10 CSR generation."""
+
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec

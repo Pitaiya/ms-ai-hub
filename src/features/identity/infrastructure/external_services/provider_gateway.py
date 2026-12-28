@@ -1,3 +1,5 @@
+"""HTTP adapter for ms-provider enrollment and renewal endpoints with error mapping."""
+
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
