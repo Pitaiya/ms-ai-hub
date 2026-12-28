@@ -4,6 +4,10 @@ Serviço client-side da Pitaiya para diagnóstico estruturado de alertas e corre
 
 Consulte o [handoff](handoff/README.md) para escopo, decisões de arquitetura e limites de segurança.
 
+## Arquitetura
+
+O código de domínio segue **Feature-Based Architecture + Clean Architecture + Dependency Injection** na raiz de composição (`core/container/`), organizado em `src/features/<feature>/{domain,application,infrastructure,presentation}` além de `src/shared/` e `src/core/`. Interfaces (portas) são declaradas com `typing.Protocol` (sem pacote externo), injetadas por construtor, e o design aplica **SOLID** em todas as camadas. Regras e árvore completa em [docs/architecture.md](docs/architecture.md).
+
 ## Pré-requisitos
 
 - Python 3.14+
