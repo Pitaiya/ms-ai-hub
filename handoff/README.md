@@ -28,4 +28,4 @@ Concentra os fluxos de inteligência artificial executados no ambiente do client
 
 ## Onde começar
 
-Leia `openspec/config.yaml`, `service.yaml` e as tasks de [PTY-38](https://pitaiya.atlassian.net/browse/PTY-38). O ponto de entrada da aplicação fica em `main.py`.
+Leia `openspec/config.yaml`, `service.yaml` e as tasks de [PTY-38](https://pitaiya.atlassian.net/browse/PTY-38). O healthcheck `/healthz` fica em `main.py`; o loop outbound de jobs e manutenção de credenciais entra por `python -m src.main` (`build_hub` em `src/core/container/container.py`). Protocolo, tabelas SQLite e variáveis de ambiente estão em [docs/identity-and-outbound.md](../docs/identity-and-outbound.md).

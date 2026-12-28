@@ -1,6 +1,6 @@
 # Arquitetura e organização de pacotes
 
-O `ms-ai-hub` segue **Feature-Based Architecture + Clean Architecture + Dependency Injection (na composição)**. Esta regra é obrigatória para todo código de domínio, aplicação ou infraestrutura novo (como os features `diagnostics` e `autofix`). O esqueleto atual (`main.py` na raiz com `/healthz`) permanece até a entrada do primeiro feature, quando a fiação passa a viver em `core/container` e `src/main.py` passa a ser o ponto de entrada.
+O `ms-ai-hub` segue **Feature-Based Architecture + Clean Architecture + Dependency Injection (na composição)**. Esta regra é obrigatória para todo código de domínio, aplicação ou infraestrutura novo (como os features `diagnostics` e `autofix`). A fiação concreta vive em `core/container` (`src/core/container/container.py`): o worker outbound roda por `src/main.py` (`python -m src.main`) e `main.py` na raiz mantém o `/healthz` HTTP.
 
 ## Estrutura de diretórios
 
