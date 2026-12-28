@@ -18,6 +18,11 @@ from src.shared.domain.exceptions.transport import (
 
 class UnconfiguredJobHandler:
     def handle(self, job: AiJob) -> dict[str, Any]:
+        """Return a skipped ai-job-result explaining that no AI job handler is configured
+        yet.
+
+        Default placeholder used until LLM/Git handlers are wired in later tasks.
+        """
         return {
             "schema_version": 1,
             "job_id": job.job_id,
@@ -41,6 +46,12 @@ class OutboundConsumer:
         poll_interval: float = 5.0,
         logger: logging.Logger | None = None,
     ) -> None:
+        """Inject job store, gateway, handler, sleep/random functions, lifecycle hook and
+        limits.
+
+        Dependency injection of sleep and random_value makes backoff and retry tests
+        fast and deterministic.
+        """
         self._store = store
         self._gateway = gateway
         self._handler = handler
@@ -54,11 +65,23 @@ class OutboundConsumer:
         self._attempt = 0
 
     def _next_backoff(self) -> float:
+        """Compute min(backoff_max, backoff_base * 2**attempt) times a [0.5, 1.5) jitter
+        factor and increment the consecutive-failure counter.
+
+        Caps retry delay while spreading retries across time to avoid synchronized load
+        spikes.
+        """
         exponential = min(self._backoff_max, self._backoff_base * (2**self._attempt))
         self._attempt += 1
         return exponential * (0.5 + self._random_value())
 
     def _deliver(self, result: dict[str, Any]) -> bool:
+        """Attempt to deliver one persisted result: mark delivered on 2xx, stop on
+        permanent 4xx without retrying forever, sleep with backoff and return False on
+        transient errors, and raise RevokedInstallationError on 401/403.
+
+        Retries only delivery, never job execution, preserving idempotency.
+        """
         job_id = str(result["job_id"])
         try:
             self._gateway.deliver_result(result)
@@ -78,12 +101,24 @@ class OutboundConsumer:
         return True
 
     def _flush_pending(self) -> bool:
+        """Deliver all persisted pending results in creation order, halting on the first
+        transient failure so later results are not reordered past a failing gateway.
+
+        Recovers undelivered work left behind by a crash or restart.
+        """
         for result in self._store.pending_results():
             if not self._deliver(result):
                 return False
         return True
 
     def run_once(self) -> None:
+        """Execute one consumer cycle: before_cycle maintenance, flush pending deliveries,
+        poll jobs, skip invalid payloads, atomically claim each job_id before calling
+        the handler, persist the result and attempt delivery.
+
+        Claim-before-run plus SQLite dedup guarantees a job_id is never executed twice;
+        401/403 errors propagate as RevokedInstallationError to stop the loop.
+        """
         if self._before_cycle is not None:
             try:
                 self._before_cycle()
@@ -140,6 +175,11 @@ class OutboundConsumer:
             self._deliver(result)
 
     def run_forever(self, stop_event: threading.Event | None = None) -> None:
+        """Loop run_once with poll_interval waits until stop_event is set, logging and
+        exiting cleanly on RevokedInstallationError (HTTP 401/403).
+
+        Provides the long-running outbound worker entry behavior without busy-waiting.
+        """
         stop = stop_event if stop_event is not None else threading.Event()
         self._logger.info("ms-ai-hub outbound consumer started")
         while not stop.is_set():

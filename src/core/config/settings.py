@@ -22,6 +22,11 @@ class HubSettings:
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "HubSettings":
+        """Build HubSettings from environment variables, falling back to field defaults.
+
+        Exists so deployments can override URLs, paths, timeouts and intervals per
+        environment without code changes; gateway_url defaults to provider_url.
+        """
         source = os.environ if env is None else env
         provider_url = source.get("AI_HUB_PROVIDER_URL", cls.provider_url)
         return cls(

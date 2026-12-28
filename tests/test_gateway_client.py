@@ -10,6 +10,11 @@ from src.shared.domain.exceptions.transport import (
 
 
 def _client(handler: httpx.MockTransport) -> GatewayClient:
+    """Build a GatewayClient with the given httpx.MockTransport and fixed paths.
+
+    Keeps transport tests focused on response parsing and error mapping without real
+    sockets.
+    """
     http = httpx.Client(transport=handler)
     return GatewayClient(
         "http://gateway.test",
@@ -21,7 +26,12 @@ def _client(handler: httpx.MockTransport) -> GatewayClient:
 
 
 def test_network_error_maps_to_transient() -> None:
+    """Simulate an httpx.ConnectError in MockTransport and assert TransientRequestError."""
+
     def raise_connect(request: httpx.Request) -> httpx.Response:
+        """Raise httpx.ConnectError("connection refused") to emulate a failed TCP
+        connection.
+        """
         raise httpx.ConnectError("connection refused", request=request)
 
     client = _client(httpx.MockTransport(raise_connect))
@@ -41,6 +51,11 @@ def test_network_error_maps_to_transient() -> None:
     ],
 )
 def test_http_statuses_map_to_domain_errors(status: int, expected: type[Exception]) -> None:
+    """Feed parametrized HTTP statuses through GatewayClient.fetch_jobs and assert the
+    domain exception type.
+
+    Covers 5xx transient, 401/403 revoked and 4xx permanent classification.
+    """
     transport = httpx.MockTransport(lambda _req: httpx.Response(status, json={}))
     client = _client(transport)
     with pytest.raises(expected):
@@ -48,6 +63,12 @@ def test_http_statuses_map_to_domain_errors(status: int, expected: type[Exceptio
 
 
 def test_poll_envelopes_and_invalid_payloads() -> None:
+    """Feed 204, empty, envelope, bare-list, unexpected-object and non-JSON responses to
+    fetch_jobs.
+
+    Verifies supported poll response shapes and PermanentRequestError on malformed
+    payloads.
+    """
     payloads: list[httpx.Response] = [
         httpx.Response(204),
         httpx.Response(200, content=b""),

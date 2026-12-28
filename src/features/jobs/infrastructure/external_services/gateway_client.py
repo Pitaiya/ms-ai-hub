@@ -22,6 +22,12 @@ class GatewayClient:
         timeout: float = 30.0,
         client: httpx.Client | None = None,
     ) -> None:
+        """Configure gateway base URL, poll/result paths, signing callback, timeout and
+        client.
+
+        Paths and base URL are configurable so gateway routing can differ per
+        environment.
+        """
         self._base_url = base_url.rstrip("/")
         self._jobs_path = jobs_path
         self._results_path = results_path
@@ -30,9 +36,17 @@ class GatewayClient:
         self._client = client or httpx.Client()
 
     def close(self) -> None:
+        """Close the underlying HTTP client to release network resources."""
         self._client.close()
 
     def _request(self, method: str, target: str, body: bytes) -> httpx.Response:
+        """Sign and send an HTTP request, mapping network/5xx errors to
+        TransientRequestError, 401/403 to RevokedInstallationError and other 4xx to
+        PermanentRequestError.
+
+        Signs the exact body and target so PITAIYA-SIG-V1 verification matches on the
+        server.
+        """
         headers = self._auth_headers(method, target, body)
         if body:
             headers["Content-Type"] = "application/json"
@@ -56,6 +70,11 @@ class GatewayClient:
         return response
 
     def fetch_jobs(self) -> list[dict[str, Any]]:
+        """GET the configured jobs path and parse 204/empty body as [], or a bare JSON list
+        or {"jobs": [...]} envelope into a list of job dicts.
+
+        Rejects unexpected envelopes or non-JSON bodies with PermanentRequestError.
+        """
         response = self._request("GET", self._jobs_path, b"")
         if response.status_code == 204 or not response.content:
             return []
@@ -73,5 +92,10 @@ class GatewayClient:
         return [item for item in items if isinstance(item, dict)]
 
     def deliver_result(self, result: dict[str, Any]) -> None:
+        """Serialize an ai-job-result dict as compact JSON and POST it to results_path.
+
+        Raises mapped transport exceptions so the consumer controls retry or pause
+        behavior.
+        """
         body = json.dumps(result, separators=(",", ":")).encode("utf-8")
         self._request("POST", self._results_path, body)

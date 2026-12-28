@@ -17,6 +17,11 @@ class AiJob:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "AiJob":
+        """Validate a raw ai-job dict against the schema_version=1 contract (job_id, kind,
+        kebab-case service_id, repo, org_killswitch and exclusive alert/debt payloads).
+
+        Raises ValueError on malformed jobs so invalid work is skipped before claiming.
+        """
         if data.get("schema_version") != 1:
             raise ValueError("ai-job schema_version must be 1")
         job_id = data.get("job_id")

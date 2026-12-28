@@ -27,6 +27,11 @@ TIMESTAMP_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{
 
 
 def test_official_vector_canonical_string_and_signature_verify() -> None:
+    """Verify canonical_message byte layout and signature against
+    tests/data/vector-v1.json.
+
+    Anchors PITAIYA-SIG-V1 compatibility to the published cross-language test vector.
+    """
     vector = json.loads(VECTOR_PATH.read_text(encoding="utf-8"))
     body = vector["body"].encode("utf-8")
 
@@ -59,6 +64,12 @@ def test_official_vector_canonical_string_and_signature_verify() -> None:
 
 
 def test_signer_produces_exact_headers_and_signature() -> None:
+    """Sign a request with lowercase method, fractional timestamp and query string using
+    PitaiyaSigV1Signer.
+
+    Asserts exact header set, whole-second Z timestamp, base64 DER certificate and
+    verifiable signature.
+    """
     ca = CertificateAuthority()
     private_pem, _ = ECDSAKeyGenerator().generate()
     from cryptography.hazmat.primitives.asymmetric import ec as ec_mod
@@ -101,6 +112,11 @@ def test_signer_produces_exact_headers_and_signature() -> None:
 
 
 def test_tampered_body_or_target_fails_verification() -> None:
+    """Modify the body or target path before verifying a produced signature with
+    cryptography.
+
+    Confirms ECDSA verification rejects tampering of signed canonical fields.
+    """
     ca = CertificateAuthority()
     private_pem, _ = ECDSAKeyGenerator().generate()
     loaded = serialization.load_pem_private_key(private_pem.encode(), password=None)

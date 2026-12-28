@@ -19,6 +19,11 @@ RENEW_AFTER_FALLBACK = timedelta(days=5)
 
 
 def _parse_time(value: Any, field: str) -> datetime:
+    """Parse a non-empty ISO 8601 string into a timezone-aware datetime (UTC if naive).
+
+    Raises PermanentRequestError on missing/malformed values so bad server dates never
+    cause silent renewal miscalculation.
+    """
     if not isinstance(value, str) or not value:
         raise PermanentRequestError(f"provider response missing or invalid {field}")
     try:
@@ -37,17 +42,29 @@ class HttpProviderGateway:
         timeout: float = 30.0,
         client: httpx.Client | None = None,
     ) -> None:
+        """Store the provider base URL (stripped of trailing slash), signer, timeout and
+        client.
+
+        Allows injecting a shared httpx.Client while defaulting to creating one.
+        """
         self._base_url = base_url.rstrip("/")
         self._signer = signer
         self._timeout = timeout
         self._client = client or httpx.Client()
 
     def close(self) -> None:
+        """Close the underlying HTTP client to release idle connections."""
         self._client.close()
 
     def _request(
         self, target: str, body: bytes, headers: dict[str, str], *, authenticated: bool
     ) -> dict[str, Any]:
+        """POST JSON bytes to the provider and decode a JSON object response, translating
+        errors into TransientRequestError (network/5xx), RevokedInstallationError
+        (401/403 when authenticated) or PermanentRequestError (other 4xx/invalid JSON).
+
+        Centralizes retry-vs-fail classification for enrollment and renewal.
+        """
         all_headers = {**headers, "Content-Type": "application/json"}
         try:
             response = self._client.request(
@@ -80,6 +97,12 @@ class HttpProviderGateway:
     def _to_credentials(
         payload: dict[str, Any], *, now: datetime, fallback_api_key: str = ""
     ) -> IssuedCredentials:
+        """Validate provider fields (certificate, chain, api_key, expires_at) into
+        IssuedCredentials, defaulting renew_after to now + 5 days and api_key to
+        fallback_api_key when omitted.
+
+        Applies the contract's 5-day renewal fallback consistently for enroll and renew.
+        """
         cert_pem = payload.get("certificate")
         if not isinstance(cert_pem, str) or not cert_pem:
             raise PermanentRequestError("provider response missing certificate")
@@ -114,6 +137,13 @@ class HttpProviderGateway:
         cluster: str | None,
         now: datetime,
     ) -> IssuedCredentials:
+        """Build the schema_version=1 enrollment payload (token, CSR, kind,
+        observer_version and optional cluster), serialize compactly and POST unsigned to
+        /v1/enrollments.
+
+        Includes kind='ai-hub' per PTY-40 and authenticates with the one-time enrollment
+        token.
+        """
         data: dict[str, Any] = {
             "schema_version": 1,
             "enrollment_token": enrollment_token,
@@ -136,6 +166,13 @@ class HttpProviderGateway:
         api_key: str,
         now: datetime,
     ) -> IssuedCredentials:
+        """POST a signed renewal CSR to /v1/renewals, signing the exact body with the old
+        key/cert for audience ms-provider and preserving the current api_key if none is
+        returned.
+
+        Never sends private keys over the wire; proof of possession is the request
+        signature.
+        """
         body = json.dumps({"schema_version": 1, "csr": csr_pem}, separators=(",", ":")).encode(
             "utf-8"
         )

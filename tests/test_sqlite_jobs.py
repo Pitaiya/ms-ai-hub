@@ -6,6 +6,10 @@ from src.features.jobs.infrastructure.persistence.sqlite_job_store import SQLite
 
 
 def test_claim_is_atomic_and_survives_reopen(tmp_path: Path) -> None:
+    """Claim job-1 twice and from a reopened SQLiteJobStore on the same file.
+
+    Verifies claim succeeds once and deduplication persists on disk.
+    """
     db_path = tmp_path / "state" / "jobs.sqlite3"
     store = SQLiteJobStore(Database(db_path))
 
@@ -18,6 +22,11 @@ def test_claim_is_atomic_and_survives_reopen(tmp_path: Path) -> None:
 
 
 def test_results_stay_pending_until_marked_delivered(tmp_path: Path) -> None:
+    """Save a result for a claimed job, read it from a reopened store and then mark it
+    delivered.
+
+    Confirms pending_delivery state survives reopen until explicitly marked delivered.
+    """
     db_path = tmp_path / "jobs.sqlite3"
     store = SQLiteJobStore(Database(db_path))
     result = {"schema_version": 1, "job_id": "job-1", "status": "skipped", "reason": "test"}
@@ -33,6 +42,11 @@ def test_results_stay_pending_until_marked_delivered(tmp_path: Path) -> None:
 
 
 def test_cooldown_windows_store_and_update_per_key(tmp_path: Path) -> None:
+    """Set cooldowns for two keys, read them from a reopened store and overwrite one
+    deadline.
+
+    Verifies per-key persistence and upsert behavior of cooldown windows.
+    """
     db_path = tmp_path / "jobs.sqlite3"
     store = SQLiteJobStore(Database(db_path))
     base = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
@@ -55,6 +69,11 @@ def test_cooldown_windows_store_and_update_per_key(tmp_path: Path) -> None:
 
 
 def test_open_prs_are_counted_per_repo_and_deduplicated_by_url(tmp_path: Path) -> None:
+    """Insert duplicate and distinct PR URLs across two repos, then remove one after
+    reopening the store.
+
+    Confirms per-repo counting, URL deduplication and removal work as intended.
+    """
     db_path = tmp_path / "jobs.sqlite3"
     store = SQLiteJobStore(Database(db_path))
     url_a1 = "https://github.com/acme/payments/pull/1"

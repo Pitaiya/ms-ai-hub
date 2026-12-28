@@ -29,12 +29,22 @@ class Hub:
         provider_gateway: HttpProviderGateway,
         gateway_client: GatewayClient,
     ) -> None:
+        """Store the credential manager, consumer and HTTP gateways owned by the hub.
+
+        Keeps runtime components reachable from one object so close() can release their
+        network resources together.
+        """
         self.credentials = credentials
         self.consumer = consumer
         self._provider_gateway = provider_gateway
         self._gateway_client = gateway_client
 
     def close(self) -> None:
+        """Close the HTTP clients of both the provider gateway and gateway client.
+
+        Exists so callers (e.g. main() finally block) release sockets cleanly on
+        shutdown.
+        """
         self._provider_gateway.close()
         self._gateway_client.close()
 
@@ -45,6 +55,11 @@ def build_hub(
     handler: JobHandler | None = None,
     client: httpx.Client | None = None,
 ) -> Hub:
+    """Wire settings, SQLite stores, key generator, signer, HTTP gateways and consumer.
+
+    Acts as the dependency-injection composition root so application and domain classes
+    receive ports and never instantiate infrastructure themselves.
+    """
     database = Database(settings.sqlite_path)
     credential_store = SQLiteCredentialStore(database)
     job_store = SQLiteJobStore(database)
@@ -70,9 +85,19 @@ def build_hub(
     )
 
     def auth_headers(method: str, target: str, body: bytes) -> dict[str, str]:
+        """Produce PITAIYA-SIG-V1 headers for the configured audience using stored
+        credentials.
+
+        Bridges GatewayClient to CredentialManager so gateway code stays unaware of
+        certificate storage and signing details.
+        """
         return manager.signed_headers(settings.audience, method, target, body)
 
     def maintain_credentials() -> None:
+        """Ensure credentials exist (enrolling if needed) and renew them when due.
+
+        Runs before each consumer cycle so jobs are polled with a valid certificate.
+        """
         manager.current()
         manager.renew_if_due()
 

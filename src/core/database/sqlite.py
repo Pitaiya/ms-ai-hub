@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS open_prs (
 
 class Database:
     def __init__(self, path: str | Path) -> None:
+        """Ensure the parent directory and SQLite file exist with the schema applied.
+
+        Restricts directory (0700) and file (0600) permissions on POSIX because the
+        database stores private keys alongside job state.
+        """
         self.path = str(path)
         parent = Path(self.path).parent
         parent_existed = parent.exists()
@@ -49,6 +54,11 @@ class Database:
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
+        """Yield a transactional SQLite connection with a 30s busy timeout.
+
+        Commits on clean exit, rolls back on exception and always closes the connection,
+        centralizing atomic writes across stores.
+        """
         conn = sqlite3.connect(self.path, timeout=30.0)
         try:
             yield conn

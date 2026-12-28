@@ -31,6 +31,11 @@ API_KEY = "api-key-0123456789abcdef0123456789"
 
 
 def job_payload(job_id: str, kind: str = "alert_diagnostic") -> dict[str, Any]:
+    """Build a schema_version=1 ai-job fixture with alert (default) or debt body depending
+    on kind.
+
+    Produces valid contract-shaped jobs so tests exercise realistic payloads.
+    """
     payload: dict[str, Any] = {
         "schema_version": 1,
         "job_id": job_id,
@@ -56,10 +61,19 @@ def job_payload(job_id: str, kind: str = "alert_diagnostic") -> dict[str, Any]:
 
 class RecordingHandler:
     def __init__(self, on_call: Any = None) -> None:
+        """Initialize an empty call log and optional callback run on every handled job.
+
+        The callback lets tests trigger stop events mid-handling.
+        """
         self.calls: list[str] = []
         self._on_call = on_call
 
     def handle(self, job: AiJob) -> dict[str, Any]:
+        """Record job.job_id, run the optional on_call hook and return a fixed skipped
+        result.
+
+        Provides a deterministic JobHandler double to assert execution count.
+        """
         self.calls.append(job.job_id)
         if self._on_call is not None:
             self._on_call(job)
@@ -73,12 +87,22 @@ class RecordingHandler:
 
 class FakeGateway:
     def __init__(self) -> None:
+        """Initialize scripted queues for poll/deliver outcomes and counters of calls and
+        deliveries.
+
+        Enables tests to script exact sequences of results and exceptions without HTTP.
+        """
         self.poll_script: list[Any] = []
         self.deliver_script: list[Any] = []
         self.poll_calls = 0
         self.delivered: list[dict[str, Any]] = []
 
     def fetch_jobs(self) -> list[dict[str, Any]]:
+        """Increment poll_calls, pop the next scripted poll item (or return []) and raise
+        it if it is an Exception.
+
+        Simulates transient errors, revocation errors and job batches deterministically.
+        """
         self.poll_calls += 1
         item = self.poll_script.pop(0) if self.poll_script else []
         if isinstance(item, Exception):
@@ -86,6 +110,12 @@ class FakeGateway:
         return item
 
     def deliver_result(self, result: dict[str, Any]) -> None:
+        """Record result in delivered and raise the next scripted deliver item if it is an
+        Exception.
+
+        Simulates delivery-only transient or permanent failures without re-running
+        handlers.
+        """
         self.delivered.append(result)
         if self.deliver_script:
             item = self.deliver_script.pop(0)
@@ -94,6 +124,7 @@ class FakeGateway:
 
 
 def _rfc3339(value: datetime) -> str:
+    """Format a datetime as an ISO 8601 string with Z suffix instead of +00:00."""
     return value.isoformat().replace("+00:00", "Z")
 
 
@@ -110,6 +141,12 @@ class FullStackServer:
         custom_jobs_path: str = "/v1/ai-jobs",
         custom_results_path: str = "/v1/ai-jobs/results",
     ) -> None:
+        """Initialize the test CA, scripted poll/result HTTP replies, renewal behavior and
+        custom job paths.
+
+        Also records api_key values seen by stub endpoints so tests can assert
+        enrollment occurred.
+        """
         self.ca = CertificateAuthority()
         self.poll_script = poll_script if poll_script is not None else [(204, None)]
         self.result_script = result_script or [(200, {"status": "ok"})]
@@ -120,6 +157,11 @@ class FullStackServer:
         self.api_keys_seen: list[str] = []
 
     def _next(self, script: list[tuple[int, Any]]) -> tuple[int, Any]:
+        """Pop the next scripted reply when more than one remain, otherwise repeat the last
+        reply.
+
+        Keeps sticky responses (like constant 401s) active across repeated polls.
+        """
         if len(script) > 1:
             return script.pop(0)
         return script[0]
@@ -127,6 +169,12 @@ class FullStackServer:
     def __call__(
         self, method: str, target: str, headers: dict[str, str], body: bytes
     ) -> tuple[int, Any]:
+        """Handle enrollment, renewal, job poll and result POST routes with realistic
+        contract responses.
+
+        Signs certificates for incoming CSRs, honors scripted poll/result statuses and
+        asserts the expected API key header on gateway endpoints.
+        """
         path = target.split("?", 1)[0]
         if path == "/v1/enrollments":
             data = json.loads(body)
@@ -169,6 +217,12 @@ class FullStackServer:
 
 
 def _settings(base_url: str, db_path: Path, **overrides: Any) -> HubSettings:
+    """Build HubSettings pointing both provider and gateway at base_url with fast poll
+    intervals.
+
+    Merges overrides (paths, audience, etc.) so individual tests customize only what
+    they assert.
+    """
     values: dict[str, Any] = {
         "provider_url": base_url,
         "gateway_url": base_url,
@@ -181,6 +235,13 @@ def _settings(base_url: str, db_path: Path, **overrides: Any) -> HubSettings:
 
 
 def test_end_to_end_dedup_and_signed_requests_on_custom_paths(tmp_path: Path) -> None:
+    """Run two full consumer cycles against a mock HTTP server with duplicate job_ids and
+    custom paths.
+
+    Verifies claim dedup (job-1 handled once), signed GET/POST requests on the
+    configured paths with audience ms-ai-hub, and that delivered results leave no
+    pending rows.
+    """
     jobs_path = "/v1/ai-jobs?limit=5"
     results_path = "/v1/ai-jobs/results"
     stub = FullStackServer(
@@ -236,6 +297,11 @@ def test_end_to_end_dedup_and_signed_requests_on_custom_paths(tmp_path: Path) ->
 
 
 def test_poll_accepts_204_bare_list_and_envelope(tmp_path: Path) -> None:
+    """Feed 204, bare-list and {"jobs": []} poll responses through a real hub.
+
+    Verifies GatewayClient envelope flexibility is wired end to end and only the valid
+    job runs.
+    """
     stub = FullStackServer(
         poll_script=[
             (204, None),
@@ -256,6 +322,11 @@ def test_poll_accepts_204_bare_list_and_envelope(tmp_path: Path) -> None:
 
 
 def test_run_forever_processes_job_once_across_restart(tmp_path: Path) -> None:
+    """Stop run_forever after the first handled job, then open a second hub on the same
+    SQLite file.
+
+    Confirms SQLite claim deduplication survives a simulated process restart.
+    """
     db_path = tmp_path / "hub.sqlite3"
     stub = FullStackServer(poll_script=[(200, [job_payload("job-rt")])])
     with MockServer(stub) as server:
@@ -278,6 +349,12 @@ def test_run_forever_processes_job_once_across_restart(tmp_path: Path) -> None:
 
 
 def test_transient_delivery_failure_retries_only_delivery(tmp_path: Path) -> None:
+    """Script two transient delivery failures before a successful POST and step run_once
+    three times.
+
+    Proves only result delivery is retried (handler ran once), backoff sleeps are [0.5,
+    1.0] and the stored result is marked delivered at the end.
+    """
     store = SQLiteJobStore(Database(tmp_path / "jobs.sqlite3"))
     gateway = FakeGateway()
     gateway.poll_script = [[job_payload("job-1")]]
@@ -311,6 +388,12 @@ def test_transient_delivery_failure_retries_only_delivery(tmp_path: Path) -> Non
 
 
 def test_backoff_is_exponential_with_jitter_and_resets_after_success(tmp_path: Path) -> None:
+    """Drive consecutive transient poll failures then a success, and check sleeps with
+    min/max jitter.
+
+    Verifies exponential growth, reset of the attempt counter after success, and the
+    backoff_max cap.
+    """
     store = SQLiteJobStore(Database(tmp_path / "jobs.sqlite3"))
     gateway = FakeGateway()
     gateway.poll_script = [
@@ -356,6 +439,11 @@ def test_backoff_is_exponential_with_jitter_and_resets_after_success(tmp_path: P
 def test_poll_401_or_403_pauses_loop_with_clear_log(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, status: int
 ) -> None:
+    """Return the parametrized 401/403 status on poll and run run_forever without a preset
+    stop.
+
+    Asserts run_forever exits after one poll and logs a paused/revoked error message.
+    """
     stub = FullStackServer(poll_script=[(status, {"error": "unauthorized"})])
     with MockServer(stub) as server:
         hub = build_hub(_settings(server.url, tmp_path / "hub.sqlite3"))
@@ -373,6 +461,11 @@ def test_poll_401_or_403_pauses_loop_with_clear_log(
 def test_delivery_403_pauses_loop_without_retry_or_rerun(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Script a 403 response to result delivery and run run_forever.
+
+    Verifies no redelivery retry, no re-execution of the job and immediate pause with a
+    log.
+    """
     stub = FullStackServer(
         poll_script=[(200, [job_payload("job-1")])],
         result_script=[(403, {"error": "forbidden"})],
@@ -397,6 +490,11 @@ def test_delivery_403_pauses_loop_without_retry_or_rerun(
 def test_revocation_during_renewal_pauses_before_polling(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Force renew_after into the past and return 401 on renewal, then run run_forever.
+
+    Confirms revocation during credential maintenance stops the cycle before any job
+    poll.
+    """
     stub = FullStackServer(renew_after_past=True, renew_status=401)
     with MockServer(stub) as server:
         hub = build_hub(_settings(server.url, tmp_path / "hub.sqlite3"))
@@ -414,7 +512,15 @@ def test_revocation_during_renewal_pauses_before_polling(
 
 
 def test_consumer_stops_on_revoked_exception_from_before_cycle(tmp_path: Path) -> None:
+    """Pass a before_cycle hook that raises RevokedInstallationError and assert run_once
+    propagates it.
+
+    Verifies consumer-level handling of revoked maintenance callbacks independent of
+    HTTP.
+    """
+
     def revoke() -> None:
+        """Raise RevokedInstallationError("401") to simulate a refused maintenance hook."""
         raise RevokedInstallationError("401")
 
     consumer = OutboundConsumer(
@@ -428,10 +534,22 @@ def test_consumer_stops_on_revoked_exception_from_before_cycle(tmp_path: Path) -
 
 
 def test_gateway_client_signs_with_configured_audience(tmp_path: Path) -> None:
+    """Wire a GatewayClient with audience custom-gateway and custom poll path against a
+    verifying stub.
+
+    Confirms signing audience and target include the configured path/query so custom
+    gateways work.
+    """
     seen: list[tuple[str, bytes]] = []
     enroll = FullStackServer()
 
     def _check(method: str, target: str, headers: dict[str, str], body: bytes) -> tuple[int, Any]:
+        """Route enrollment to the shared stub and verify PITAIYA-SIG-V1 signatures for
+        custom-gateway on other calls.
+
+        Records verified (method, body) tuples so the test can assert exactly one poll
+        occurred.
+        """
         if target == "/v1/enrollments":
             return enroll(method, target, headers, body)
         seen.append((method, body))

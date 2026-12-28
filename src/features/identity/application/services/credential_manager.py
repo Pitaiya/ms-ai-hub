@@ -21,6 +21,11 @@ class CredentialManager:
         cluster: str | None = None,
         now: Callable[[], datetime] | None = None,
     ) -> None:
+        """Inject credential store, provider gateway, key generator, signer and metadata.
+
+        Accepts an optional now() clock so renewal timing can be tested
+        deterministically.
+        """
         self._store = store
         self._provider = provider
         self._keys = keys
@@ -32,12 +37,23 @@ class CredentialManager:
         self._now = now or (lambda: datetime.now(UTC))
 
     def current(self) -> StoredCredentials:
+        """Return persisted credentials, enrolling with the provider if none are stored.
+
+        Gives callers a single entry point that guarantees a usable identity.
+        """
         stored = self._store.load()
         if stored is not None:
             return stored
         return self._enroll()
 
     def _enroll(self) -> StoredCredentials:
+        """Validate the enrollment token (at least 16 chars), generate a key/CSR, call the
+        provider and persist the returned certificate, chain, api_key and renewal
+        schedule.
+
+        Fails with PermanentRequestError before any network call when the token is
+        invalid.
+        """
         if len(self._enrollment_token) < 16:
             raise PermanentRequestError(
                 "AI_HUB_ENROLLMENT_TOKEN is required to enroll and must have at least 16 characters"
@@ -63,6 +79,12 @@ class CredentialManager:
         return stored
 
     def renew_if_due(self) -> bool:
+        """Check whether now >= renew_after and, if so, rotate to a fresh P-256 key by
+        renewing authenticated with the old key/certificate and storing the new pair.
+
+        Returns True when a renewal occurred; keeps the old credentials untouched if
+        renewal fails.
+        """
         stored = self._store.load()
         if stored is None:
             self.current()
@@ -95,6 +117,12 @@ class CredentialManager:
     def signed_headers(
         self, audience: str, method: str, target: str, body: bytes
     ) -> dict[str, str]:
+        """Ensure valid credentials exist and sign a request for the given audience and
+        target.
+
+        Exposes a simple facade used by gateway callbacks to sign outbound HTTP
+        requests.
+        """
         stored = self.current()
         return self._signer.sign(
             stored.private_key_pem,

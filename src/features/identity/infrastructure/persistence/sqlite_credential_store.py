@@ -6,9 +6,15 @@ from src.features.identity.domain.entities.credentials import StoredCredentials
 
 class SQLiteCredentialStore:
     def __init__(self, database: Database) -> None:
+        """Hold the shared Database handle used to run credential queries."""
         self._db = database
 
     def load(self) -> StoredCredentials | None:
+        """Read the singleton credentials row (id=1) and rebuild StoredCredentials with
+        parsed dates.
+
+        Returns None when the hub has not enrolled on this database yet.
+        """
         with self._db.connection() as conn:
             row = conn.execute(
                 "SELECT private_key_pem, certificate_pem, chain_pem, api_key,"
@@ -26,6 +32,11 @@ class SQLiteCredentialStore:
         )
 
     def save(self, credentials: StoredCredentials) -> None:
+        """Upsert row id=1 in credentials, converting datetime fields to ISO strings.
+
+        Uses ON CONFLICT DO UPDATE so enrollment and renewal overwrite one canonical
+        record.
+        """
         with self._db.connection() as conn:
             conn.execute(
                 "INSERT INTO credentials"

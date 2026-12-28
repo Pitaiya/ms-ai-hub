@@ -6,6 +6,11 @@ from cryptography.x509.oid import NameOID
 
 class ECDSAKeyGenerator:
     def generate(self) -> tuple[str, str]:
+        """Generate a fresh ECDSA P-256 key pair and a PEM PKCS#10 CSR with CN=ai-hub.
+
+        Returns unencrypted PKCS#8 private key PEM for local storage; private keys are
+        generated locally so enrollment never transmits them.
+        """
         key = ec.generate_private_key(ec.SECP256R1())
         private_pem = key.private_bytes(
             encoding=serialization.Encoding.PEM,
