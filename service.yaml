@@ -5,3 +5,6 @@ stack:
   - python
   - fastapi
   - langchain
+  - sqlite
+  - httpx
+  - cryptography

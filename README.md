@@ -15,14 +15,27 @@ O código de domínio segue **Feature-Based Architecture + Clean Architecture + 
 
 ## Executar localmente
 
+Servidor de healthcheck (`/healthz`):
+
 ```sh
 uv sync
 uv run fastapi dev main.py
 ```
 
+Worker outbound (enrollment, renovação e consumo de jobs por conexão de saída, sem abrir portas de entrada):
+
+```sh
+AI_HUB_PROVIDER_URL=http://localhost:8080 \
+AI_HUB_ENROLLMENT_TOKEN=<token-de-uso-unico> \
+AI_HUB_SQLITE_PATH=./data/ai-hub.sqlite3 \
+uv run python -m src.main
+```
+
+Protocolo `PITAIYA-SIG-V1`, SQLite local, backoff, pausa em revogação e variáveis de ambiente: veja [docs/identity-and-outbound.md](docs/identity-and-outbound.md).
+
 ## Verificar
 
-O lockfile `uv.lock` é versionado e as dependências de desenvolvimento ficam no grupo `dev` do `pyproject.toml` (`ruff`, `mypy`, `pytest` e `httpx` para os testes HTTP).
+O lockfile `uv.lock` é versionado. As dependências de desenvolvimento ficam no grupo `dev` do `pyproject.toml` (`ruff`, `mypy` e `pytest`); `httpx` e `cryptography` são dependências de execução usadas também pelos gateways e pela assinatura.
 
 ```sh
 uv sync --locked
